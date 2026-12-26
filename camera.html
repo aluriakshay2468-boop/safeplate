@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafePlate | Kitchen camera demo</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+video,canvas.view{width:100%;border-radius:12px;background:#000}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+button,select{font:inherit;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.pri{background:var(--brick);color:#fff;border-color:var(--brick);font-weight:600}
+.log{max-height:360px;overflow:auto;font-size:14px}
+.log div{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.log img{width:80px;height:60px;object-fit:cover;border-radius:6px}
+.ok{color:var(--g);font-weight:700}.bad{color:var(--r);font-weight:700}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="nav"><strong>SafePlate</strong><div><a href="index.html">Project</a><a href="app.html">App demo</a></div></nav>
+<section class="band">
+  <h1>Kitchen camera demo</h1>
+  <p class="lead">The laptop webcam stands in for a restaurant kitchen camera. It captures a photo at a fixed interval, checks for tampering (covered, dark or frozen camera), and logs each capture as it would be sent to the cloud for AI analysis.</p>
+  <div class="row">
+    <button class="pri" id="start">Start camera</button>
+    <label>Capture every <select id="every"><option value="10">10 seconds (demo)</option><option value="30">30 seconds</option><option value="300">5 minutes (real)</option></select></label>
+    <button id="snap" disabled>Capture now</button>
+  </div>
+  <p id="msg" class="small muted">Allow camera access when the browser asks. This works on localhost.</p>
+  <div class="wrap" style="margin-top:16px">
+    <div><video id="v" autoplay playsinline muted></video><canvas id="c" class="view" hidden></canvas></div>
+    <div class="panel">
+      <h3>Status</h3>
+      <p>Captures: <strong id="count">0</strong> · Next in: <strong id="next">–</strong></p>
+      <p>Tamper check: <span id="tamper">–</span></p>
+      <p class="small muted">Hygiene AI (caps, gloves, pests, waste, uncovered food) is planned, not built yet. Each photo is logged here, and its AI result will appear in the log later.</p>
+      <h3>Capture log</h3>
+      <div class="log" id="log"><p class="small muted">No captures yet.</p></div>
+    </div>
+  </div>
+</section>
+<script>
+{
+const v=document.getElementById('v'),c=document.getElementById('c'),x=c.getContext('2d',{willReadFrequently:true});
+const $=id=>document.getElementById(id);
+let timer=null,left=0,count=0,prev=null;
+async function start(){
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});
+    v.srcObject=s;$('snap').disabled=false;$('msg').textContent='Camera running.';
+    schedule();
+  }catch(e){$('msg').textContent='Could not open the camera: '+e.message+'. Use Chrome or Edge and open the site through localhost.'}
+}
+function schedule(){
+  clearInterval(timer);left=+$('every').value;
+  timer=setInterval(()=>{left--;$('next').textContent=left+' s';if(left<=0){capture();left=+$('every').value}},1000);
+}
+function capture(){
+  if(!v.videoWidth)return;
+  c.width=160;c.height=120;x.drawImage(v,0,0,160,120);
+  const d=x.getImageData(0,0,160,120).data;
+  let sum=0,sq=0,diff=0,n=d.length/4;
+  const g=new Uint8Array(n);
+  for(let i=0;i<n;i++){const y=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;g[i]=y;sum+=y;sq+=y*y;if(prev)diff+=Math.abs(y-prev[i])}
+  const mean=sum/n,std=Math.sqrt(sq/n-mean*mean),change=prev?diff/n:99;prev=g;
+  let status='<span class="ok">OK</span>',flag='';
+  if(mean<25){status='<span class="bad">Camera dark or covered</span>';flag='dark'}
+  else if(std<12){status='<span class="bad">View blocked (flat image)</span>';flag='blocked'}
+  else if(change<1.5){status='<span class="bad">Image frozen (no change)</span>';flag='frozen'}
+  $('tamper').innerHTML=status;
+  const img=c.toDataURL('image/jpeg',.6);count++;$('count').textContent=count;
+  const t=new Date().toLocaleTimeString();
+  const row=document.createElement('div');
+  row.innerHTML=`<img src="${img}" alt=""><div><strong>${t}</strong><br>${flag?'<span class="bad">Red flag: '+flag+'</span>':'<span class="ok">Captured (no AI check yet)</span>'}<br><span class="small muted">brightness ${mean.toFixed(0)}, change ${change===99?'first':change.toFixed(1)}</span></div>`;
+  const log=$('log');if(count===1)log.innerHTML='';log.prepend(row);
+}
+$('start').onclick=start;$('snap').onclick=capture;$('every').onchange=()=>{if(v.srcObject)schedule()};
+}
+</script>
+</body>
+</html>

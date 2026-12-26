@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafePlate Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical public-health tool, calm and clear
+   IDEA: an inspection logbook with a traffic-light hygiene card
+   PICTURE: the working app itself: three role screens
+   COLOUR and TYPE: stone ground, black ink, brick accent; green/amber/red for scores; Schibsted Grotesk
+   LAYOUT: role tabs on top, one working panel below */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5750,#a39c93);--line:light-dark(#d3cec6,#3a3530);--brick:#c8371e;--g:#1f8a4c;--a:#c98a00;--r:#c8371e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .4em;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+input,select,textarea{min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:24px max(5vw,16px) 0;max-width:1240px;margin:auto}
+header p{color:var(--mute);margin:0 0 16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+</style>
+<header>
+  <h1>SafePlate: food safety prototype</h1>
+  <p><a href="index.html">← Back to project</a> · <a href="camera.html">Kitchen camera demo</a></p><p>Vendor uploads, customer QR reviews, and an officer dashboard joined by one hygiene score. PSE-2 sample build, Hyderabad.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-v="vendor" aria-selected="true">Vendor</button>
+    <button role="tab" data-v="customer" aria-selected="false">Customer (QR)</button>
+    <button role="tab" data-v="officer" aria-selected="false">Food safety officer</button>
+    <button data-reset>Reset sample data</button>
+  </div>
+  <p class="note">Sample shops and data are made up for the demo. Data stays in this browser only.</p>
+</header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:8px max(5vw,16px) 48px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.G{background:var(--g)}.A{background:var(--a)}.R{background:var(--r)}.P{background:#6b6560}
+.big{font-size:clamp(40px,8vw,64px);font-weight:700;line-height:1}
+.slot{border:1px dashed var(--line);border-radius:10px;padding:12px}
+.slot.done{border-style:solid;border-color:var(--g)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.msg{margin-top:10px;padding:10px 12px;border-radius:8px;background:light-dark(#f3efe9,#2b2723);display:none}
+.msg.show{display:block}
+.qr{background:#fff;padding:8px;border-radius:8px;display:inline-block}
+.flag{color:var(--r);font-weight:600}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}.stack td:empty{display:none}}
+</style>
+<main id="app"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const KEY='safeplate-v1';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const now=()=>new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SLOTS=[['grocery','Grocery (front and back / bill)'],['start','Start of day: chopping, cooking, serving, tables'],['random','Random check (10-minute window)'],['end','End of day: kitchen + last order bills']];
+
+function seed(){
+  const t=today();
+  const mk=(id,name,area,type,status,slots,rating,reviews,flags,raid)=>({id,name,area,type,status,licence:'FSSAI-'+(23600000000000+id*137),phone:'98480'+String(10000+id).slice(1),
+    uploads:Object.fromEntries(slots.map(s=>[s,{day:t,time:'09:'+(10+id),gps:'ok',photos:[],late:false}])),
+    groceries:flags.includes('exp')?[{code:'8901058000127',name:'Mayonnaise 250 g',exp:'2026-11-20'}]:[],
+    gpsFlag:flags.includes('gps'),ratings:rating?[rating]:[],reviews,raids:raid?[raid]:[]});
+  const rv=(clean,n,sick=0,sus=0)=>Array.from({length:n},(_,i)=>({phone:'9'+(100000000+i*7919),day:today(),time:'12:00',covered:i<clean,cleanArea:i<clean,sick:i<sick,suspicious:i>=n-sus}));
+  return {vendors:[
+    mk(1,'Sri Sai Tiffins','Ameerpet','Street vendor','Approved',['grocery','start','random','end'],5,rv(9,10),[]),
+    mk(2,'Hyderabad Momo Point','Banjara Hills','Street vendor','Approved',['start'],2,rv(2,8,2),['exp']),
+    mk(3,'Charminar Biryani House','Old City','Restaurant','Approved',['grocery','start','end'],3,rv(5,8),[]),
+    mk(4,'Gachibowli Chaat Corner','Gachibowli','Street vendor','Approved',[],0,rv(1,6,0,4),['gps']),
+    mk(5,'Kondapur Family Dhaba','Kondapur','Restaurant','Approved',['grocery','start','random','end'],4,rv(6,7),[]),
+    mk(6,'Attapur Samosa Centre','Attapur','Street vendor','Pending',[],0,[],[]),
+  ],current:1,alert:null};
+}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.vendors)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const V=id=>S.vendors.find(v=>v.id==id);
+
+/* Scoring engine: 0-100 */
+function score(v){
+  const t=today();
+  const done=SLOTS.filter(([k])=>v.uploads[k]&&v.uploads[k].day===t);
+  const up=done.length/4*30;
+  const lateCut=done.some(([k])=>v.uploads[k].late)?5:0;
+  const off=v.ratings.length?v.ratings.reduce((a,b)=>a+b,0)/v.ratings.length/5*30:15;
+  let w=0,c=0;v.reviews.forEach(r=>{const wt=r.suspicious?0.3:1;w+=wt;c+=wt*((r.covered?0.5:0)+(r.cleanArea?0.5:0))});
+  const rev=w?c/w*25:12.5;
+  let flags=0;const fl=[];
+  v.groceries.forEach(g=>{if(g.exp&&g.exp<t){flags+=10;fl.push('Expired item: '+g.name)}});
+  if(v.gpsFlag){flags+=10;fl.push('Photo GPS away from shop')}
+  const sick=v.reviews.filter(r=>r.sick&&!r.suspicious).length;
+  if(sick)fl.push(sick+' customer sickness report'+(sick>1?'s':''));
+  let raid=0;const last=v.raids[v.raids.length-1];
+  if(last)raid=last.result==='Fail'?-25:10;
+  const total=Math.max(0,Math.min(100,Math.round(up+off+rev+20-flags-lateCut+raid-sick*8)));
+  return {total,parts:{up:Math.round(up),off:Math.round(off),rev:Math.round(rev),flags:flags+lateCut+sick*8},fl,sick};
+}
+const band=s=>s>=70?['G','Safe']:s>=40?['A','Warning']:['R','Raid due'];
+const pill=v=>{if(v.status!=='Approved')return '<span class="pill P">Licence pending</span>';const s=score(v).total,[c,l]=band(s);return `<span class="pill ${c}">${s} · ${l}</span>`};
+
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=160/Math.max(im.width,im.height);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
+function flash(id,t){const m=document.getElementById(id);if(m){m.textContent=t;m.classList.add('show')}}
+
+/* VENDOR */
+function vendorView(){
+  const v=V(S.current)||S.vendors[0];const t=today();
+  const opts=S.vendors.map(x=>`<option value="${x.id}" ${x.id==v.id?'selected':''}>${esc(x.name)}</option>`).join('');
+  const slots=SLOTS.map(([k,l])=>{const u=v.uploads[k]&&v.uploads[k].day===t?v.uploads[k]:null;
+    const extra=k==='random'?(S.alert&&S.alert.id==v.id?`<p class="flag">Alert sent at ${esc(S.alert.at)}. Upload within 10 minutes.</p>`:`<button data-alert>Simulate random alert</button>`):'';
+    return `<div class="slot ${u?'done':''}"><strong>${l}</strong>
+      ${u?`<p class="note">Uploaded ${esc(u.time)} · GPS ${u.gps==='ok'?'matches shop':'<span class=flag>away from shop</span>'}${u.late?' · <span class=flag>late</span>':''}</p><div class="thumbs">${u.photos.map(p=>`<img src="${p}" alt="">`).join('')}</div>`:extra}
+      <label for="f-${k}">Take photos</label><input id="f-${k}" type="file" accept="image/*" capture="environment" multiple>
+      <div class="row" style="margin-top:8px"><select id="g-${k}" aria-label="Simulated GPS"><option value="ok">GPS: at shop</option><option value="away">GPS: away (test)</option></select><button class="pri" data-up="${k}">Upload</button></div></div>`}).join('');
+  const gro=v.groceries.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.code)}</td><td class="${g.exp&&g.exp<t?'flag':''}">${esc(g.exp||'none printed')}${g.exp&&g.exp<t?' · expired':''}</td></tr>`).join('')||'<tr><td colspan="3" class="note">No packaged items logged today.</td></tr>';
+  return `<div class="grid">
+   <div class="card"><h2>Register a shop</h2>
+    <label for="r-name">Shop name</label><input id="r-name">
+    <label for="r-area">Area</label><input id="r-area" placeholder="e.g. Ameerpet">
+    <label for="r-type">Type</label><select id="r-type"><option>Street vendor</option><option>Restaurant</option></select>
+    <label for="r-phone">Phone</label><input id="r-phone" inputmode="numeric" maxlength="10">
+    <label for="r-lic">FSSAI licence number</label><input id="r-lic">
+    <label for="r-licf">Licence photo</label><input id="r-licf" type="file" accept="image/*">
+    <label for="r-otp">OTP (demo code 1234)</label><input id="r-otp" inputmode="numeric">
+    <div class="row" style="margin-top:12px"><button class="pri" data-reg>Register</button></div><div class="msg" id="m-reg"></div></div>
+   <div class="card"><h2>My shop today</h2>
+    <label for="who">Logged in as</label><select id="who">${opts}</select>
+    <p style="margin-top:12px">${pill(v)} <span class="note">${esc(v.area)} · ${esc(v.type)} · ${esc(v.licence)}</span></p>
+    ${v.status!=='Approved'?'<p class="note">Waiting for an officer to approve your licence. Uploads still count once approved.</p>':''}
+    <div class="msg" id="m-up"></div></div></div>
+   <div class="grid">${slots}</div>
+   <div class="card" style="margin-top:16px"><h2>Grocery barcode and expiry log</h2>
+    <p class="note">Type the barcode and expiry from the pack, or upload a pack photo: browsers that support barcode reading fill the code in.</p>
+    <div class="grid"><div><label for="b-img">Pack back photo</label><input id="b-img" type="file" accept="image/*"></div>
+    <div><label for="b-code">Barcode</label><input id="b-code" inputmode="numeric"></div>
+    <div><label for="b-name">Item</label><input id="b-name" placeholder="e.g. Mayonnaise 250 g"></div>
+    <div><label for="b-exp">Expiry date</label><input id="b-exp" type="date"></div></div>
+    <div class="row" style="margin-top:12px"><button class="pri" data-gro>Add item</button></div><div class="msg" id="m-gro"></div>
+    <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Item</th><th>Barcode</th><th>Expiry</th></tr></thead><tbody>${gro}</tbody></table></div></div>`;
+}
+
+/* CUSTOMER */
+function customerView(){
+  const v=V(S.qr)||S.vendors[0];
+  const opts=S.vendors.filter(x=>x.status==='Approved').map(x=>`<option value="${x.id}" ${x.id==v.id?'selected':''}>${esc(x.name)}</option>`).join('');
+  const s=score(v),[c,l]=band(s.total);const last=v.raids[v.raids.length-1];
+  return `<div class="grid">
+   <div class="card"><h2>Shop QR sticker</h2><label for="qrsel">Choose the shop whose QR you scanned</label><select id="qrsel">${opts}</select>
+    <div style="margin-top:14px" class="qr" id="qrbox"></div><p class="note">The QR holds this shop's ID: safeplate/shop/${v.id}</p></div>
+   <div class="card"><h2>${esc(v.name)}</h2><p class="note">${esc(v.area)} · ${esc(v.type)}</p>
+    <div class="big" style="color:var(--${c.toLowerCase()})">${s.total}</div><p><span class="pill ${c}">${l}</span></p>
+    <p class="note">Last inspection: ${last?esc(last.day+' · '+last.result):'none on record'} · ${v.reviews.length} reviews</p></div>
+   <div class="card"><h2>Review this shop</h2>
+    <label for="c-phone">Phone</label><input id="c-phone" inputmode="numeric" maxlength="10">
+    <label for="c-otp">OTP (demo code 1234)</label><input id="c-otp" inputmode="numeric">
+    <label for="c-loc">Location check</label><select id="c-loc"><option value="near">Near the shop</option><option value="far">Far away (test)</option></select>
+    <label for="c-q1">Was the food covered?</label><select id="c-q1"><option value="1">Yes</option><option value="0">No</option></select>
+    <label for="c-q2">Was the cooking and serving area clean?</label><select id="c-q2"><option value="1">Yes</option><option value="0">No</option></select>
+    <label for="c-q3">Did you fall sick after eating here?</label><select id="c-q3"><option value="0">No</option><option value="1">Yes</option></select>
+    <div class="row" style="margin-top:12px"><button class="pri" data-rev>Submit review</button></div><div class="msg" id="m-rev"></div></div></div>`;
+}
+
+/* OFFICER */
+function officerView(){
+  const list=[...S.vendors].sort((a,b)=>{const sa=score(a),sb=score(b);if(a.status!=='Approved')return 1;if(b.status!=='Approved')return -1;if(!!sb.sick!==!!sa.sick)return sb.sick?1:-1;return sa.total-sb.total});
+  const rows=list.map((v,i)=>{const s=score(v);return `<tr><td class="n">${i+1}</td><td><button data-open="${v.id}">${esc(v.name)}</button><div class="note">${esc(v.area)}</div></td><td>${pill(v)}</td>
+    <td>${s.fl.map(f=>`<div class="flag">${esc(f)}</div>`).join('')||'<span class="note">none</span>'}</td>
+    <td>${v.status!=='Approved'?`<button data-approve="${v.id}">Approve licence</button>`:s.total<40||s.sick?'<strong class="flag">Schedule raid</strong>':'Monitor'}</td></tr>`}).join('');
+  const o=V(S.open);let det='';
+  if(o){const s=score(o),t=today();
+    const ph=SLOTS.map(([k,l])=>{const u=o.uploads[k]&&o.uploads[k].day===t?o.uploads[k]:null;return `<div class="slot ${u?'done':''}"><strong>${l}</strong><p class="note">${u?'Uploaded '+esc(u.time)+(u.late?' · late':''):'<span class=flag>Missing today</span>'}</p>${u?`<div class="thumbs">${u.photos.map(p=>`<img src="${p}" alt="">`).join('')||'<span class=note>sample entry, no photo</span>'}</div>`:''}</div>`}).join('');
+    const parts=[['Uploads on time',s.parts.up,30],['Officer photo rating',s.parts.off,30],['Customer reviews',s.parts.rev,25]];
+    det=`<div class="card"><h2>${esc(o.name)}</h2><p>${pill(o)} <span class="note">${esc(o.licence)} · ${esc(o.phone)}</span></p>
+     <div class="grid">${parts.map(([n,val,max])=>`<div><div class="row" style="justify-content:space-between"><span>${n}</span><strong>${val}/${max}</strong></div><div class="bar"><i style="width:${val/max*100}%;background:var(--g)"></i></div></div>`).join('')}
+     <div><div class="row" style="justify-content:space-between"><span>Penalties (flags, late, sickness)</span><strong class="flag">−${s.parts.flags}</strong></div></div></div>
+     <h3 style="margin-top:18px">Today's photos</h3><div class="grid">${ph}</div>
+     <h3 style="margin-top:18px">Actions</h3>
+     <div class="row"><label for="o-rate" style="margin:0">Rate photos</label><select id="o-rate" style="width:auto">${[5,4,3,2,1].map(n=>`<option>${n}</option>`).join('')}</select><button data-rate="${o.id}">Save rating</button></div>
+     <div class="row" style="margin-top:10px"><label for="o-raid" style="margin:0">Raid result</label><select id="o-raid" style="width:auto"><option>Pass</option><option>Fail</option></select><input id="o-note" placeholder="Notes" style="max-width:280px"><button class="pri" data-raid="${o.id}">Record raid</button></div>
+     <div class="msg" id="m-off"></div>
+     <h3 style="margin-top:18px">Reviews (${o.reviews.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>Phone</th><th>Covered</th><th>Clean</th><th>Sick</th><th>Check</th></tr></thead><tbody>${o.reviews.slice(-8).reverse().map(r=>`<tr><td>xxxxxx${esc(String(r.phone).slice(-4))}</td><td>${r.covered?'Yes':'No'}</td><td>${r.cleanArea?'Yes':'No'}</td><td class="${r.sick?'flag':''}">${r.sick?'Yes':'No'}</td><td>${r.suspicious?'<span class=flag>Suspicious (low weight)</span>':'OK'}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No reviews yet.</td></tr>'}</tbody></table></div></div>`}
+  return `<div class="card"><h2>Today's inspection list</h2><p class="note">Ranked by risk: sickness reports first, then lowest score. Below 40 means a raid is due.</p>
+   <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Shop</th><th>Score</th><th>Red flags</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div></div>${det}`;
+}
+
+let view='vendor';
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML=view==='vendor'?vendorView():view==='customer'?customerView():officerView();
+  document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
+  if(view==='customer'){const box=document.getElementById('qrbox');const v=V(S.qr)||S.vendors[0];if(window.QRCode&&box)new QRCode(box,{text:'safeplate/shop/'+v.id,width:140,height:140});else if(box)box.textContent='QR library did not load';}
+}
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.v){view=d.v;render();return}
+  if('reset' in d){S=seed();save();render();return}
+  if('reg' in d){const g=id=>document.getElementById(id).value.trim();
+    if(!g('r-name')||!g('r-area')||g('r-phone').length!==10||!g('r-lic'))return flash('m-reg','Fill in shop name, area, a 10-digit phone and licence number.');
+    if(g('r-otp')!=='1234')return flash('m-reg','Wrong OTP. Use 1234 in this demo.');
+    const id=Math.max(...S.vendors.map(v=>v.id))+1;
+    S.vendors.push({id,name:g('r-name'),area:g('r-area'),type:g('r-type'),status:'Pending',licence:g('r-lic'),phone:g('r-phone'),uploads:{},groceries:[],gpsFlag:false,ratings:[],reviews:[],raids:[]});
+    S.current=id;save();render();flash('m-up','Registered. Status is Pending until an officer approves the licence.');return}
+  if('alert' in d){S.alert={id:S.current,at:now(),ms:Date.now()};save();render();return}
+  if(d.up){const k=d.up,v=V(S.current),f=document.getElementById('f-'+k).files;
+    if(!f.length)return flash('m-up','Take at least one photo first.');
+    const photos=(await Promise.all([...f].slice(0,4).map(shrink))).filter(Boolean);
+    const gps=document.getElementById('g-'+k).value;
+    let late=false;if(k==='random'){late=!(S.alert&&S.alert.id==v.id&&Date.now()-S.alert.ms<=600000);S.alert=null}
+    v.uploads[k]={day:today(),time:now(),gps,photos,late};if(gps==='away')v.gpsFlag=true;
+    save();render();flash('m-up','Uploaded with time '+now()+(gps==='away'?'. GPS is away from the shop, so it is flagged.':'.')+(late?' Random check was late or had no alert.':''));return}
+  if('gro' in d){const v=V(S.current),code=document.getElementById('b-code').value.trim(),name=document.getElementById('b-name').value.trim()||'Packaged item',exp=document.getElementById('b-exp').value;
+    if(!code)return flash('m-gro','Enter or scan a barcode.');v.groceries.push({code,name,exp});save();render();
+    if(exp&&exp<today())flash('m-gro','Expired item flagged for the officer.');return}
+  if('rev' in d){const v=V(S.qr)||S.vendors[0],g=id=>document.getElementById(id).value;
+    if(g('c-phone').length!==10)return flash('m-rev','Enter a 10-digit phone number.');
+    if(g('c-otp')!=='1234')return flash('m-rev','Wrong OTP. Use 1234 in this demo.');
+    if(g('c-loc')==='far')return flash('m-rev','Rejected: you must be near the shop to review it.');
+    if(v.reviews.some(r=>r.phone===g('c-phone')&&r.day===today()))return flash('m-rev','Rejected: one review per phone per shop per day.');
+    const recent=v.reviews.filter(r=>r.ms&&Date.now()-r.ms<600000).length;
+    v.reviews.push({phone:g('c-phone'),day:today(),time:now(),ms:Date.now(),covered:g('c-q1')==='1',cleanArea:g('c-q2')==='1',sick:g('c-q3')==='1',suspicious:recent>=3});
+    save();render();flash('m-rev',recent>=3?'Saved, but marked suspicious: too many reviews in 10 minutes. It counts less.':'Thanks. Your review is saved and the score is updated.');return}
+  if(d.open){S.open=+d.open;save();render();document.getElementById('m-off')?.scrollIntoView({block:'center'});return}
+  if(d.approve){V(d.approve).status='Approved';save();render();return}
+  if(d.rate){V(d.rate).ratings.push(+document.getElementById('o-rate').value);save();render();flash('m-off','Rating saved. Score updated.');return}
+  if(d.raid){V(d.raid).raids.push({day:today(),result:document.getElementById('o-raid').value,note:document.getElementById('o-note').value});save();render();flash('m-off','Raid result recorded and fed back into the score.');return}
+});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='who'){S.current=+e.target.value;save();render()}
+  if(e.target.id==='qrsel'){S.qr=+e.target.value;save();render()}
+  if(e.target.id==='b-img'&&e.target.files[0]&&'BarcodeDetector' in window){try{const bmp=await createImageBitmap(e.target.files[0]);const r=await new BarcodeDetector().detect(bmp);if(r[0])document.getElementById('b-code').value=r[0].rawValue;else flash('m-gro','No barcode found. Type it in.')}catch(err){flash('m-gro','Could not read the barcode. Type it in.')}}
+});
+render();
+}
+</script>
+</body>
+</html>

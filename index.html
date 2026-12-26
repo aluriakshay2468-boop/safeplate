@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafePlate | Bridging the Food Safety Gap</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav">
+  <strong>SafePlate</strong>
+  <div><a href="#problem">Problem</a><a href="#solution">Solution</a><a href="#how">How it works</a><a href="#status">Status</a><a class="btn" href="app.html">Try the app</a></div>
+</nav>
+
+<section class="hero band">
+  <div>
+    <p class="tag">PSE project · Hyderabad</p>
+    <h1>Bridging the food safety gap</h1>
+    <p class="lead">Food inspections in Hyderabad mostly happen after someone falls sick. SafePlate makes hygiene checks continuous and visible: kitchen cameras with AI for restaurants, a photo app for street vendors, QR reviews for customers, and one risk-ranked dashboard for food safety officers.</p>
+    <div class="row"><a class="btn" href="app.html">Open the live demo</a><a class="btn ghost" href="camera.html">Kitchen camera demo</a></div>
+  </div>
+  <div class="score-card" aria-label="Example hygiene score card">
+    <p class="small">Example QR hygiene card</p>
+    <h3>Sri Sai Tiffins, Ameerpet</h3>
+    <div class="big g">86</div>
+    <span class="pill G">Safe</span>
+    <p class="small">Last inspection: passed · 10 reviews</p>
+    <p class="small muted">Sample shop for the demo</p>
+  </div>
+</section>
+
+<section id="problem" class="band alt">
+  <h2>The problem</h2>
+  <div class="stats">
+    <div><div class="num">~18%</div><p>of food samples tested in India failed safety standards in FY26 (40,023 of 2,23,808).</p></div>
+    <div><div class="num">~6,000</div><p>raids a year for close to 60,000 food outlets in Hyderabad.</p></div>
+    <div><div class="num">24</div><p>food safety officers reported for the whole city.</p></div>
+  </div>
+  <p class="lead">The result is a loop: violations go unnoticed, someone falls ill, a short crackdown follows, attention fades, and the same risks return.</p>
+  <div class="loop">
+    <span>Weak, reactive inspection</span>→<span>Violations unnoticed</span>→<span>Illness or outbreak</span>→<span>Short crackdown</span>→<span>Attention fades</span>↺
+  </div>
+  <p class="small muted">Sources: Ministry of Health and Family Welfare reply to Parliament (FY26, via NewKerala); NewsMeter, 5 April 2025 (GHMC food safety).</p>
+</section>
+
+<section id="solution" class="band">
+  <h2>Our solution</h2>
+  <p class="lead">We act at the leverage point found in our systems study: what triggers an inspection. Instead of waiting for complaints, every outlet gets a live hygiene score, and officers inspect the riskiest ones first.</p>
+  <div class="cards">
+    <article><h3>Restaurants: kitchen camera + AI</h3><p>A fixed camera captures a photo every 5 to 10 minutes. AI checks for missing caps or gloves, pests, waste and uncovered food. Faces are blurred, and a blocked or moved camera raises a flag.</p></article>
+    <article><h3>Street vendors: photo app</h3><p>Camera-only uploads at the start and end of the day, plus a random check with a 10-minute window. Each photo carries time and GPS. Packaged items are checked by barcode and expiry.</p></article>
+    <article><h3>Customers: QR review</h3><p>Scan the shop's QR code to see its hygiene score and answer three yes/no hygiene questions. OTP, location check and one review a day per phone stop fake reviews.</p></article>
+    <article><h3>Officers: risk dashboard</h3><p>One ranked list: sickness reports first, then lowest scores. Below 40 means a raid is due. Raid results feed back into the score.</p></article>
+  </div>
+</section>
+
+<section id="how" class="band alt">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><strong>Collect.</strong> Kitchen camera photos, vendor uploads and customer reviews reach the server.</li>
+    <li><strong>Check.</strong> AI analyses kitchen photos. The server checks time, GPS, barcodes and fake-review patterns.</li>
+    <li><strong>Score.</strong> Each outlet gets a hygiene score from 0 to 100: uploads on time 30%, officer or AI rating 30%, customer reviews 25%, minus penalties for red flags.</li>
+    <li><strong>Act.</strong> Officers see the riskiest outlets first and schedule raids.</li>
+    <li><strong>Learn.</strong> Raid results update the score, so the loop is closed.</li>
+  </ol>
+  <div class="arch">
+    <div>Kitchen camera<br>Vendor app<br>Customer QR</div><span>→</span><div>Server + database<br>AI analysis</div><span>→</span><div>Scoring engine</div><span>→</span><div>Officer dashboard<br>Public QR score</div>
+  </div>
+</section>
+
+<section id="status" class="band">
+  <h2>Prototype status</h2>
+  <div class="cards">
+    <article><h3>Working in this demo</h3><ul><li>Vendor registration with licence and OTP</li><li>Four daily photo slots, random alert, expiry flags</li><li>QR review page with fake-review checks</li><li>Scoring engine and ranked officer dashboard</li><li>Live camera capture with tamper detection</li></ul></article>
+    <article><h3>Simulated for now</h3><ul><li>OTP is fixed at 1234</li><li>GPS is chosen from a dropdown</li><li>Data stays in this browser</li><li>Sample shops are made up</li><li>No hygiene AI model yet; training on open kitchen datasets is planned</li></ul></article>
+    <article><h3>Next steps</h3><ul><li>Train and test the hygiene model (target: 80% detection, at most 20% false alarms)</li><li>Real backend with MySQL</li><li>Pilot with our college canteen and a few vendors</li></ul></article>
+  </div>
+</section>
+
+<footer class="band alt"><p>SafePlate · Problem Solving in Engineering project · Built as a student prototype.</p></footer>
+</body>
+</html>
